@@ -1,0 +1,18 @@
+#!/usr/bin/dash
+case "$1" in
+ start)
+    start-stop-daemon -S -q -b -m -p /run/kodeck-wifiscan.pid -x /etc/kodeck-wifiscan >/run/kodeck-wifiscan.log 2>&1
+    start-stop-daemon -S -q -b -m -p /run/kodeck-workspace.pid -c kodeck:kodeck -x /home/kodeck/kodeck-workspace -- --boot >/run/kodeck-workspace.log 2>&1
+    ;;
+ stop)
+    start-stop-daemon -K -q -p /run/kodeck-workspace.pid -x /home/kodeck/kodeck-workspace -s TERM -o
+    start-stop-daemon -K -q -p /run/kodeck-wifiscan.pid -x /etc/kodeck-wifiscan -s TERM -o
+    ;;
+ restart)
+    "$0" stop
+    sleep 1
+    "$0" start
+    ;;
+ *) echo "Usage: $0 start|stop|restart"; exit 1;;
+esac
+

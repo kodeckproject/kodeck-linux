@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "base_source_commit": "25b73f6d2caa54b2ad15d7d623b6be0f5ea3aa45",
+  "workspace_source_commit": "1ebcfd5",
+  "factory_image": "Kodeck-Linux-v0.5-Workspace-factory.bin",
+  "sha256": "46d1d6f3ad47269e2981b83ce09523c24c47cc49d220cf7fb8956f9bbec19e98",
+  "base_image_sha256": "160e34db9e2172b8da2d678ac119241979c64aafbaa5accc4384dfb61ea06776",
+  "updated_partitions": {
+    "etc.jffs2": "521e0905c5b142482871bf1b6785faf8f3c88401f85e0a9bec763f698c38c039",
+    "home.jffs2": "ccfff5b57679132b9733c76686840bc3fcf7dc4a06482971af945c446f8480f0"
+  },
+  "hardware_status": "Assembled from clean original build partitions and independently device-tested binaries/configuration. This exact combined factory image has not been flashed or hardware-tested.",
+  "contains_live_device_dump": false,
+  "network_remote_login_default": "off, SSH key-only when enabled"
+}

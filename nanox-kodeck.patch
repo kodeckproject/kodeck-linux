@@ -1,0 +1,547 @@
+diff --git a/src/config b/src/config
+index b05d7b3..b1a2403 100644
+--- a/src/config
++++ b/src/config
+@@ -2,6 +2,7 @@
+ # config - Microwindows and Nano-X configuration file
+ #
+ # Set target architecture using ARCH= from options in Arch.rules
++# Set drawing method: X11 or FRAMEBUFFER/MOUSE/KEYBOARD options
+ # Set SCREEN/MOUSE/KEYBOARD drivers (typically X11 or FB)
+ # Set various libraries to build or include and their locations
+ #
+@@ -14,15 +15,15 @@
+ # Target platform and compilation options
+ #
+ ####################################################################
+-ARCH                     = MACOSX
+-SHAREDLIBS               = Y
+-SHAREDLINK               = Y
++ARCH                     = LINUX-NATIVE
++SHAREDLIBS               = N
++SHAREDLINK               = N
+ #EXTRAFLAGS               = -Wall -Wno-missing-prototypes
+ DEBUG                    = N
+-OPTIMIZE                 = Y
++OPTIMIZE = -Os
+ #OPTIMIZE                 = -O1
+ VERBOSE                  = N
+-THREADSAFE               = Y
++THREADSAFE               = N
+ PARALLEL                 = N
+ 
+ ####################################################################
+@@ -30,25 +31,22 @@ PARALLEL                 = N
+ # Set SCREEN=X11 for X11, SCREEN=FB for framebuffer drawing
+ # Screen size/depth for X11, FBE and non-dynamic framebuffer systems
+ ####################################################################
+-SCREEN                   = SDL
+-MOUSE                    =
+-KEYBOARD                 =
+-#SDL2_LIB                 = /usr/local/lib
+-SDL2_LIB                 = /usr/local/Cellar/sdl2/2.32.10/lib
+-EXTENGINELIBS            += -lSDL2
+-SDL_ZOOM                 = 1.0	# must divide screen w/h also when not 1.0
+-SCREEN_WIDTH             = 1024
+-SCREEN_HEIGHT            = 768
+-X11HDRLOCATION           = $(MW_DIR_SRC)/nx11/X11-local
++SCREEN                   = FB
++MOUSE = NOMOUSE
++KEYBOARD = NOKBD
++SCREEN_WIDTH = 320
++SCREEN_HEIGHT = 240
++#X11LIBLOCATION           = /usr/X11/lib
++#X11HDRLOCATION           = /usr/X11/include
+ 
+ ####################################################################
+ #
+ # Libraries to build: microwin, nano-X, nxlib, engine
+ #
+ ####################################################################
+-MICROWIN                 = N
++MICROWIN = N
+ NANOX                    = Y
+-NUKLEARUI                = Y
++NUKLEARUI = N
+ NX11                     = N
+ ENGINE                   = N
+ TINYWIDGETS              = N
+@@ -59,7 +57,7 @@ TINYWIDGETS              = N
+ #
+ ####################################################################
+ FBEMULATOR               = N
+-MICROWINDEMO             = N
++MICROWINDEMO = N
+ MICROWINMULTIAPP         = N
+ NANOXDEMO                = Y
+ HAVE_VNCSERVER_SUPPORT   = N
+@@ -80,7 +78,7 @@ NANOWM                   = Y
+ ####################################################################
+ # Shared memory support for Nano-X client/server protocol speedup
+ ####################################################################
+-HAVE_SHAREDMEM_SUPPORT   = N
++HAVE_SHAREDMEM_SUPPORT = N
+ 
+ ####################################################################
+ # File I/O support
+@@ -106,7 +104,7 @@ LIBJPEG                  = -ljpeg
+ ####################################################################
+ # PNG support via libpng and libz
+ ####################################################################
+-HAVE_PNG_SUPPORT         = Y
++HAVE_PNG_SUPPORT = N
+ INCPNG                   =
+ LIBPNG                   = -lpng
+ INCZ                     =
+@@ -122,17 +120,17 @@ LIBTIFF                  = -ltiff
+ ####################################################################
+ # PCF font support - .pcf/.pcf.gz loadable fonts
+ ####################################################################
+-HAVE_PCF_SUPPORT         = Y
+-HAVE_PCFGZ_SUPPORT       = Y
++HAVE_PCF_SUPPORT = N
++HAVE_PCFGZ_SUPPORT = N
+ PCF_FONT_DIR             = "fonts/pcf"
+ 
+ ####################################################################
+ # Truetype fonts - .ttf and .otf loadable fonts thru Freetype 2.x
+ ####################################################################
+-HAVE_FREETYPE_2_SUPPORT  = Y
++HAVE_FREETYPE_2_SUPPORT = N
+ HAVE_HARFBUZZ_SUPPORT    = N
+-INCFT2LIB                = /usr/local/include
+-LIBFT2LIB                = -lfreetype -lbz2
++INCFT2LIB                = /usr/include
++LIBFT2LIB                = -lfreetype
+ #LIBFT2LIB                += -lharfbuzz
+ FREETYPE_FONT_DIR        = "fonts/truetype"
+ 
+@@ -148,8 +146,8 @@ LIBT1LIB                 = -lt1
+ ####################################################################
+ # FNT font support - .fnt/.fnt.gz loadable fonts (native bdf-converted)
+ ####################################################################
+-HAVE_FNT_SUPPORT         = Y
+-HAVE_FNTGZ_SUPPORT       = Y
++HAVE_FNT_SUPPORT = N
++HAVE_FNTGZ_SUPPORT = N
+ FNT_FONT_DIR             = "fonts/fnt"
+ 
+ ####################################################################
+@@ -200,10 +198,10 @@ NOCLIPPING               = N
+ # set GRAYPALETTE to link with Gray Palette (valid only for 4bpp modes)
+ # set HAVETEXTMODE=Y for systems that can switch between text & graphics.
+ USE_EXPOSURE             = Y
+-VTSWITCH                 = N
++VTSWITCH = N
+ FBREVERSE                = N
+ GRAYPALETTE              = N
+-HAVETEXTMODE             = N
++HAVETEXTMODE = N
+ 
+ ####################################################################
+ # Screen pixel format
+@@ -228,7 +226,7 @@ HAVETEXTMODE             = N
+ # define MWPF_TRUECOLOR233  /* pixel is packed 8 bits BGR 332*/
+ # SCREEN_DEPTH is bits per pixel, only used with MWPF_PALETTE palette mode
+ ####################################################################
+-SCREEN_PIXTYPE           = MWPF_TRUECOLORARGB
++SCREEN_PIXTYPE = MWPF_TRUECOLOR565
+ #SCREEN_PIXTYPE           = MWPF_TRUECOLORABGR
+ #SCREEN_PIXTYPE           = MWPF_TRUECOLOR565
+ SCREEN_DEPTH             = 8
+diff --git a/src/demos/nanox/nxkbd.c b/src/demos/nanox/nxkbd.c
+index eab17a5..6781c39 100644
+--- a/src/demos/nanox/nxkbd.c
++++ b/src/demos/nanox/nxkbd.c
+@@ -296,7 +296,7 @@ main(int argc, char* argv[])
+         GrReqShmCmds(4096); 		/* fast image copy*/
+ #endif
+         w = GrNewWindow(GR_ROOT_WINDOW_ID, 
+-                        0, 0, BM_WIDTH, BM_HEIGHT, 
++                        155, 140, BM_WIDTH, BM_HEIGHT, 
+                         0, WHITE, BLACK);
+ 
+         GrSelectEvents(w, GR_EVENT_MASK_CLOSE_REQ |
+diff --git a/src/demos/nanox/nxlaunch.c b/src/demos/nanox/nxlaunch.c
+index b37e327..319ea75 100644
+--- a/src/demos/nanox/nxlaunch.c
++++ b/src/demos/nanox/nxlaunch.c
+@@ -425,13 +425,8 @@ pid_t launch_program(prog_item *prog)
+ {
+ 	pid_t pid;
+ 
+-	if((pid = fork()) == -1) perror("Couldn't fork");
+-	else if(!pid) {
+-		if(execvp(prog->command, prog->argv) == -1)
+-			GrError("Couldn't start \"%s\": %s\n",
+-					prog->command, strerror(errno));
+-		exit(7);
+-	}
++    if((pid=vfork())<0) perror("Couldn't spawn");
++    else if(!pid){execv(prog->command,prog->argv);_exit(127);}
+ 
+ 	return pid;
+ }
+diff --git a/src/demos/nanox/nxterm.c b/src/demos/nanox/nxterm.c
+index 102b693..a642388 100755
+--- a/src/demos/nanox/nxterm.c
++++ b/src/demos/nanox/nxterm.c
+@@ -1614,7 +1614,7 @@ static void
+ sigpipe(int sig)
+ {
+     GrClose();
+-    kill(-pid, SIGHUP);
++    if(pid>0)kill(-pid, SIGHUP);
+     _exit(sig);
+ }
+ 
+@@ -1630,7 +1630,7 @@ sigquit(int sig)
+ {
+     signal(sig, SIG_IGN);
+     GrClose();
+-    kill(-pid, SIGHUP);
++    if(pid>0)kill(-pid, SIGHUP);
+ }
+ 
+ int 
+@@ -1640,6 +1640,15 @@ main(int argc, char **argv)
+     GR_BITMAP bitmap1fg[7];     /* mouse cursor */
+     GR_BITMAP bitmap1bg[7];
+ 
++    if(argc==3&&!strcmp(argv[1],"--kodeck-pty")){
++        if(setsid()<0)return 9;
++        int fd=open(argv[2],O_RDWR);if(fd<0)return 10;
++        if(ioctl(fd,TIOCSCTTY,0)<0)return 11;
++        for(int i=0;i<3;i++)if(dup2(fd,i)<0)return 12;
++        if(fd>2)close(fd);
++        execl("/bin/bash","bash","--noprofile","--norc","-i",(char*)0);
++        return 127;
++    }
+     argv++;
+     while (*argv && **argv == '-')
+         switch (*(*argv + 1)) {
+@@ -1702,9 +1711,12 @@ main(int argc, char **argv)
+     /* regFont = GrCreateFontEx(GR_FONT_OEM_FIXED, 0, 0, NULL); */
+     /* boldFont = GrCreateFontEx(GR_FONT_SYSTEM_FIXED, 0, 0, NULL); */
+     GrGetFontInfo(regFont, &fi);
++    col = (si.cols - 12) / fi.maxwidth;
++    row = (si.rows - 100) / fi.height;
++    scrollbottom = row;
+     winw = col * fi.maxwidth;
+     winh = row * fi.height;
+-    w1 = GrNewWindowEx(GR_WM_PROPS_APPWINDOW, TITLE, GR_ROOT_WINDOW_ID, -1, -1,
++    w1 = GrNewWindowEx(GR_WM_PROPS_APPWINDOW, TITLE, GR_ROOT_WINDOW_ID, 4, 4,
+                        winw, winh, stdbackground);
+ 
+     GrSelectEvents(w1, GR_EVENT_MASK_BUTTON_DOWN | GR_EVENT_MASK_EXPOSURE |
+@@ -1905,27 +1917,13 @@ term_init(void)
+     grantpt(tfd);
+     unlockpt(tfd);
+ 
+-    if ((pid = fork()) == -1) {
+-        GrError("No processes\n");
+-        return -1;
+-    }
+-    if (!pid) {
+-        close(STDIN_FILENO);
+-        close(STDOUT_FILENO);
+-        close(tfd);
+-
+-        setsid();
+-        if ((tfd = open(ptyname, O_RDWR)) < 0) {
+-            GrError("Can't open %s\n", ptyname);
+-            exit(1);
+-        }
+-        close(STDERR_FILENO);
+-        dup2(tfd, STDIN_FILENO);
+-        dup2(tfd, STDOUT_FILENO);
+-        dup2(tfd, STDERR_FILENO);
+-        execv(nargv[0], nargv);
+-        exit(1);
+-    }
++    struct winsize winsz={.ws_col=col,.ws_row=row};
++    ioctl(tfd,TIOCSWINSZ,&winsz);
++    fcntl(tfd,F_SETFD,FD_CLOEXEC);
++    char *args[]={"/proc/self/exe","--kodeck-pty",ptyname,NULL};
++    extern char **environ;
++    if((pid=vfork())<0){close(tfd);return -1;}
++    if(pid==0){execve("/proc/self/exe",args,environ);_exit(127);}
+     return tfd;
+ }
+ 
+diff --git a/src/drivers/mou_null.c b/src/drivers/mou_null.c
+index 8d03433..b255c65 100644
+--- a/src/drivers/mou_null.c
++++ b/src/drivers/mou_null.c
+@@ -1,85 +1,62 @@
+-/*
+- * Copyright (c) 1999 Greg Haerr <greg@censoft.com>
+- *
+- * NULL Mouse Driver
+- */
++
++/* Kodeck evdev adapter for upstream Nano-X; only hardware glue. */
+ #include <stdio.h>
++#include <stdlib.h>
++#include <unistd.h>
++#include <fcntl.h>
++#include <poll.h>
++#include <time.h>
++#include <linux/input.h>
++#include <stdint.h>
++#include <errno.h>
+ #include "device.h"
+-
+-#define	SCALE		3	/* default scaling factor for acceleration */
+-#define	THRESH		5	/* default threshhold for acceleration */
+-
+-static int  	NUL_Open(MOUSEDEVICE *pmd);
+-static void 	NUL_Close(void);
+-static int  	NUL_GetButtonInfo(void);
+-static void	NUL_GetDefaultAccel(int *pscale,int *pthresh);
+-static int  	NUL_Read(MWCOORD *dx, MWCOORD *dy, MWCOORD *dz, int *bp);
+-static int  	NUL_Poll(void);
+-
+-MOUSEDEVICE mousedev = {
+-	NUL_Open,
+-	NUL_Close,
+-	NUL_GetButtonInfo,
+-	NUL_GetDefaultAccel,
+-	NUL_Read,
+-	NUL_Poll
+-};
+-
+-/*
+- * Poll for events
+- */
+-
+-static int
+-NUL_Poll(void)
+-{
+-  return 0;
++static int touchfd=-1,keyfd=-1,x=160,y=120,touchdown=0,keydown=0;
++static long last_tick;
++static int cal[6]={1908,469,3379,2086,624,3732};
++static int clamp(int n,int a,int b){return n<a?a:n>b?b:n;}
++static int raw(int n){char p[100];snprintf(p,sizeof p,"/sys/bus/iio/devices/iio:device0/in_voltage%d_raw",n);FILE*f=fopen(p,"r");int v=-1;if(f){if(fscanf(f,"%d",&v)!=1)v=-1;fclose(f);}return v;}
++static long nowms(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return (long)t.tv_sec*1000+t.tv_nsec/1000000;}
++static int ready(void){
++ struct pollfd f[2]={{touchfd,POLLIN,0},{keyfd,POLLIN,0}};
++ return nowms()-last_tick>=80||poll(f,2,0)>0;
+ }
+-
+-/*
+- * Open up the mouse device.
+- */
+-static int
+-NUL_Open(MOUSEDEVICE *pmd)
+-{
+-	return DRIVER_OKNULLDEV;	/* ok, no mouse*/
++static int op(MOUSEDEVICE*d){
++ (void)d;
++ FILE*f=fopen("/home/kodeck/.stick-calibration","r");if(f){int a[6];if(fscanf(f,"%d%d%d%d%d%d",a,a+1,a+2,a+3,a+4,a+5)==6&&a[0]-a[1]>25&&a[2]-a[0]>25&&a[3]-a[4]>25&&a[5]-a[3]>25){for(int i=0;i<6;i++)cal[i]=a[i];}fclose(f);}
++ touchfd=open("/dev/input/event1",O_RDONLY|O_NONBLOCK|O_CLOEXEC);
++ keyfd=open("/dev/input/event0",O_RDONLY|O_NONBLOCK|O_CLOEXEC);
++ if(touchfd<0&&keyfd<0){perror("Kodeck evdev");return DRIVER_FAIL;}
++ last_tick=nowms();
++ return touchfd>=0?touchfd:keyfd;
+ }
+-
+-/*
+- * Close the mouse device.
+- */
+-static void
+-NUL_Close(void)
+-{
+-}
+-
+-/*
+- * Get mouse buttons supported
+- */
+-static int
+-NUL_GetButtonInfo(void)
+-{
+-	return 0;
++static void cl(void){if(keyfd>=0)close(keyfd);if(touchfd>=0)close(touchfd);}
++static int bi(void){return MWBUTTON_L;}
++static void ac(int*s,int*t){*s=1;*t=0;}
++static int delta(int v,int c,int l,int h,int inv){if(v<0)return 0;int d=v-c,span=d<0?c-l:h-c;if(span<25)return 0;int m=clamp(d*100/span,-100,100);if(abs(m)<14)return 0;return (inv?-m:m)*12/100;}
++static int rd(MWCOORD*px,MWCOORD*py,MWCOORD*pz,int*pb){
++ int changed=0;
++ struct input_event e;
++ if(touchfd>=0)while(read(touchfd,&e,sizeof e)==sizeof e){
++  if(e.type==EV_ABS&&e.code==ABS_X)x=clamp(e.value,0,319);
++  if(e.type==EV_ABS&&e.code==ABS_Y)y=clamp(e.value,0,239);
++  if(e.type==EV_KEY&&e.code==BTN_TOUCH)touchdown=e.value!=0;
++  if(e.type==EV_SYN&&e.code==SYN_REPORT){changed=1;break;}
++ }
++ if(!changed&&keyfd>=0)while(read(keyfd,&e,sizeof e)==sizeof e){
++  if(e.type==EV_KEY&&e.code==BTN_SOUTH){keydown=e.value!=0;changed=1;break;}
++ }
++ long now=nowms();
++ if(!changed&&now-last_tick>=80){
++  last_tick=now;
++  if(!touchdown){int ax=raw(3),ay=raw(4);
++   int dx=ax<cal[1]-100||ax>cal[2]+100?0:delta(ax,cal[0],cal[1],cal[2],1);
++   int dy=ay<cal[4]-100||ay>cal[5]+100?0:delta(ay,cal[3],cal[4],cal[5],0);
++   if(dx||dy){int nx=clamp(x+dx,0,319),ny=clamp(y+dy,0,239);changed=nx!=x||ny!=y;x=nx;y=ny;}
++  }
++ }
++ if(!changed)return MOUSE_NODATA;
++ *px=x;*py=y;*pz=0;*pb=touchdown||keydown?MWBUTTON_L:0;
++ return MOUSE_ABSPOS;
+ }
++MOUSEDEVICE mousedev={op,cl,bi,ac,rd,ready,0};
+ 
+-/*
+- * Get default mouse acceleration settings
+- */
+-static void
+-NUL_GetDefaultAccel(int *pscale,int *pthresh)
+-{
+-	*pscale = SCALE;
+-	*pthresh = THRESH;
+-}
+-
+-/*
+- * Attempt to read bytes from the mouse and interpret them.
+- * Returns -1 on error, 0 if either no bytes were read or not enough
+- * was read for a complete state, or 1 if the new state was read.
+- * When a new state is read, the current buttons and x and y deltas
+- * are returned.  This routine does not block.
+- */
+-static int
+-NUL_Read(MWCOORD *dx, MWCOORD *dy, MWCOORD *dz, int *bp)
+-{
+-	return MOUSE_NODATA;
+-}
+diff --git a/src/drivers/scr_fb.c b/src/drivers/scr_fb.c
+index 898120d..22918a5 100644
+--- a/src/drivers/scr_fb.c
++++ b/src/drivers/scr_fb.c
+@@ -42,6 +42,11 @@ static void fb_setpalette(PSD psd,int first, int count, MWPALENTRY *palette);
+ static PSD open_linuxfb(PSD psd);
+ static void	set_directcolor_palette(PSD psd);
+ 
++/* Kodeck SPI framebuffer: Linux NOMMU cannot rely on framebuffer mmap.
++ * Batch writes through the existing kernel fbtft write path. */
++static int shadow_fb, shadow_dirty;
++static void kodeck_update(PSD psd, MWCOORD x, MWCOORD y, MWCOORD w, MWCOORD h);
++static int kodeck_flush(PSD psd);
+ /* static variables*/
+ static int fb = -1;				/* framebuffer file handle*/
+ #if LINUX
+@@ -63,11 +68,23 @@ SCREENDEVICE	scrdev = {
+ 	gen_mapmemgc,
+ 	gen_freememgc,
+ 	gen_setportrait,
+-	NULL,				/* Update*/
+-	NULL				/* PreSelect*/
++	kodeck_update, /* Update*/
++	kodeck_flush /* PreSelect*/
+ };
+ 
+ /* open framebuffer driver*/
++static void kodeck_update(PSD psd,MWCOORD x,MWCOORD y,MWCOORD w,MWCOORD h)
++{ (void)psd;(void)x;(void)y;(void)w;(void)h;shadow_dirty=1; }
++static int kodeck_flush(PSD psd)
++{
++ if(!shadow_fb||!shadow_dirty||fb<0)return mousedev.Poll?mousedev.Poll():0;
++ size_t n=(size_t)psd->pitch*psd->yres, pos=0;
++ if(lseek(fb,0,SEEK_SET)<0)return 0;
++ while(pos<n){ssize_t a=write(fb,psd->addr+pos,n-pos);if(a<=0)break;pos+=(size_t)a;}
++ if(pos==n)shadow_dirty=0;
++ return mousedev.Poll?mousedev.Poll():0;
++}
++
+ static PSD
+ fb_open(PSD psd)
+ {
+@@ -124,7 +141,6 @@ open_linuxfb(PSD psd)
+ {
+ #if LINUX
+ 	int	type, visual;
+-	int extra = getpagesize() - 1;
+ 	PSUBDRIVER subdriver;
+ 
+ 	/* get dynamic framebuffer info*/
+@@ -223,39 +239,11 @@ open_linuxfb(PSD psd)
+ 	}
+ #endif
+ 
+-	/* mmap framebuffer into this address space*/
+-	psd->size = (psd->size + extra) & ~extra;		/* extend to page boundary*/
+-
+-#if LINUX_SPARC
+-#define CG3_MMAP_OFFSET 0x4000000
+-#define CG6_RAM    		0x70016000
+-#define TCX_RAM8BIT		0x00000000
+-#define TCX_RAM24BIT	0x01000000
+-	switch (fb_fix.accel) {
+-	case FB_ACCEL_SUN_CGTHREE:
+-		psd->addr = mmap(NULL, psd->size, PROT_READ|PROT_WRITE,MAP_SHARED,fb,CG3_MMAP_OFFSET);
+-		break;
+-	case FB_ACCEL_SUN_CGSIX:
+-		psd->addr = mmap(NULL, psd->size, PROT_READ|PROT_WRITE,MAP_SHARED,fb,CG6_RAM);
+-		break;
+-	case FB_ACCEL_SUN_TCX:
+-		psd->addr = mmap(NULL, psd->size, PROT_READ|PROT_WRITE,MAP_SHARED,fb,TCX_RAM24BIT);
+- 		break;
+-	default:
+-		EPRINTF("Don't know how to mmap %s with accel %d\n", MW_PATH_FRAMEBUFFER, fb_fix.accel);
+-		goto fail;
+-	}
+-#elif LINUX_BLACKFIN
+-	psd->addr = mmap(NULL, psd->size, PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_FILE,fb,0);
+-#elif UCLINUX
+-	psd->addr = mmap(NULL, psd->size, PROT_READ|PROT_WRITE,0,fb,0);
+-#else
+-	psd->addr = mmap(NULL, psd->size, PROT_READ|PROT_WRITE,MAP_SHARED,fb,0);
+-#endif
+-	if(psd->addr == NULL || psd->addr == (unsigned char *)-1) {
+-		EPRINTF("Error mmaping %s: %m\n", MW_PATH_FRAMEBUFFER);
+-		goto fail;
+-	}
++  /* Kodeck: use shadow framebuffer and kernel write, including NOMMU. */
++ psd->addr=calloc(1,psd->size);
++ if(!psd->addr)goto fail;
++ shadow_fb=1;shadow_dirty=1;
++ psd->Update=kodeck_update;psd->PreSelect=kodeck_flush;psd->flags|=PSF_CANTBLOCK;
+ 
+ 	/* save original palette*/
+ 	ioctl_getpalette(0, 16, saved_red, saved_green, saved_blue);
+@@ -285,7 +273,7 @@ fb_close(PSD psd)
+ 	ioctl_setpalette(0, 16, saved_red, saved_green, saved_blue);
+   
+ 	/* unmap framebuffer*/
+-	munmap(psd->addr, psd->size);
++	if(shadow_fb){free(psd->addr);shadow_fb=0;}else munmap(psd->addr, psd->size);
+   
+ #if HAVE_TEXTMODE
+ 	{
+diff --git a/src/include/nano-X.h b/src/include/nano-X.h
+index 7082d33..9043aa7 100644
+--- a/src/include/nano-X.h
++++ b/src/include/nano-X.h
+@@ -1031,7 +1031,7 @@ typedef struct {
+ #if ELKS
+ #define GR_NAMED_SOCKET	"/tmp/nxsock"		/* ELKS socket name*/
+ #else
+-#define GR_NAMED_SOCKET	"/tmp/.nano-X"		/* AF_UNIX socket name*/
++#define GR_NAMED_SOCKET	"/home/kodeck/.nanox/socket"		/* AF_UNIX socket name*/
+ #endif
+ #define GR_NUM_SOCKET	6600			/* AF_INET socket number*/
+ 
+diff --git a/src/nanox/srvmain.c b/src/nanox/srvmain.c
+index 47260c5..22833f4 100644
+--- a/src/nanox/srvmain.c
++++ b/src/nanox/srvmain.c
+@@ -483,7 +483,7 @@ GsSelect(GR_TIMEOUT timeout)
+ 	/* some drivers can't block in select as backend is poll based (SDL)*/
+ 	if (scrdev.flags & PSF_CANTBLOCK)
+ 	{
+-#define WAITTIME	5000
++#define WAITTIME	20000
+ 		/* check if would block permanently or timeout > WAITTIME*/
+ 		if (to == NULL || tout.tv_sec != 0 || tout.tv_usec > WAITTIME)
+ 		{
